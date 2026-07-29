@@ -1,0 +1,1 @@
+UPDATE ai_agents SET system_prompt = REPLACE(REPLACE(system_prompt, 'https://www.brhubenvios.com.br', 'https://sistema.brhubenvios.com.br'), 'https://brhubenvios.com.br', 'https://sistema.brhubenvios.com.br') WHERE system_prompt LIKE '%brhubenvios.com.br%';
