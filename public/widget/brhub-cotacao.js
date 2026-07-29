@@ -3,11 +3,11 @@
  * Versão: 1.0.1
  * 
  * Widget embedável para cotação de frete em qualquer site.
- * Documentação: https://brhubenvios.com.br/widget-docs
+ * Documentação: https://sistema.brhubenvios.com.br/widget-docs
  * 
  * Uso:
  * 1. Adicione: <div id="brhub-cotacao"></div>
- * 2. Inclua: <script src="https://brhubenvios.com.br/widget/brhub-cotacao.js"></script>
+ * 2. Inclua: <script src="https://sistema.brhubenvios.com.br/widget/brhub-cotacao.js"></script>
  * 3. Inicialize: BRHUBCotacao.init({ cepOrigem: '01310100' });
  */
 (function() {
@@ -257,7 +257,7 @@
         <div id="brhub-results"></div>
         
         <div class="brhub-powered">
-          Powered by <a href="https://brhubenvios.com.br" target="_blank" rel="noopener">BRHUB Envios</a>
+          Powered by <a href="https://sistema.brhubenvios.com.br" target="_blank" rel="noopener">BRHUB Envios</a>
         </div>
       </div>
     `;

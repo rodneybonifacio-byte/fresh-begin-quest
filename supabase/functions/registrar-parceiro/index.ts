@@ -101,7 +101,7 @@ serve(async (req) => {
     const senhaHash = await hashPassword(senha);
 
     // Link de indicação
-    const baseUrl = 'https://www.brhubenvios.com.br';
+    const baseUrl = 'https://sistema.brhubenvios.com.br';
     const linkIndicacao = `${baseUrl}/cadastro-cliente?ref=${codigoParceiro.toLowerCase()}`;
 
     // Inserir parceiro
