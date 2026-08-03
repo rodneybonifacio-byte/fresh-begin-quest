@@ -202,20 +202,32 @@ export default function AtualizarPrecosPlanilha() {
 
     setCarregando(true);
     try {
-      const { data, error } = await supabase.functions.invoke('analisar-precos-planilha', {
-        body: { etiquetas: paraEnviar, margemMinima, executar: true, modo: modoAtivo },
-      });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || 'Erro');
-      setResultados(data.resultados);
+      const CHUNK = 60;
+      const accVenda: string[] = [];
+      const accCusto: string[] = [];
+      const accErros: any[] = [];
+
+      for (let i = 0; i < paraEnviar.length; i += CHUNK) {
+        const lote = paraEnviar.slice(i, i + CHUNK);
+        const { data, error } = await supabase.functions.invoke('analisar-precos-planilha', {
+          body: { etiquetas: lote, margemMinima, executar: true, modo: modoAtivo },
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || 'Erro');
+        accVenda.push(...(data.atualizadosVenda || []));
+        accCusto.push(...(data.atualizadosCusto || []));
+        accErros.push(...(data.erros || []));
+        toast.info(`Processadas ${Math.min(i + CHUNK, paraEnviar.length)}/${paraEnviar.length}`);
+      }
+
       setResultadoExecucao({
-        atualizadosVenda: data.atualizadosVenda || [],
-        atualizadosCusto: data.atualizadosCusto || [],
-        erros: data.erros || [],
+        atualizadosVenda: accVenda,
+        atualizadosCusto: accCusto,
+        erros: accErros,
       });
       setEtapa('resultado');
-      const totalOps = (data.atualizadosVenda?.length || 0) + (data.atualizadosCusto?.length || 0);
-      toast.success(`${totalOps} atualizações realizadas!`);
+      toast.success(`${accVenda.length + accCusto.length} atualizações realizadas!`);
+
     } catch (err: any) {
       toast.error(err.message || 'Erro ao executar');
     } finally {
