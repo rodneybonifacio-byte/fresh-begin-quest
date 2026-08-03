@@ -320,6 +320,8 @@ Deno.serve(async (req) => {
             code: template.template_language,
           },
           components,
+          twilioContentSid,
+
         },
       },
     };
