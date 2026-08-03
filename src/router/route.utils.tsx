@@ -9,9 +9,27 @@ export type ProtectedRouteItem = {
     component: () => Promise<{ default: React.ComponentType<any> }>;
 };
 
+// Retry dynamic imports (stale chunk / transient network) before failing
+const lazyWithRetry = (factory: ProtectedRouteItem["component"]) =>
+    lazy(async () => {
+        try {
+            return await factory();
+        } catch (err) {
+            await new Promise((r) => setTimeout(r, 400));
+            try {
+                return await factory();
+            } catch {
+                // stale deploy: force a clean reload
+                window.dispatchEvent(new ErrorEvent("error", { message: "Failed to fetch dynamically imported module" }));
+                throw err;
+            }
+        }
+    });
+
 export const generateProtectedRoutes = (routes: ProtectedRouteItem[]): RouteObject[] => {
     return routes.map(({ path, permission, component }) => {
-        const LazyComponent = lazy(component);
+        const LazyComponent = lazyWithRetry(component);
+
         return {
             path,
             element: (
