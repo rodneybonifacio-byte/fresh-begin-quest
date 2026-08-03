@@ -52,54 +52,58 @@ serve(async (req: Request) => {
     const resultados = [];
     const naoEncontradas = [];
 
-    for (const et of etiquetas) {
-      const emissao = await buscarEmissao(et.codigoObjeto, token);
-      if (!emissao) { naoEncontradas.push(et.codigoObjeto); continue; }
+    const LOOKUP_BATCH = 12;
+    for (let i = 0; i < etiquetas.length; i += LOOKUP_BATCH) {
+      const slice = etiquetas.slice(i, i + LOOKUP_BATCH);
+      const emissoes = await Promise.all(
+        slice.map((et) => buscarEmissao(et.codigoObjeto, token).catch(() => null))
+      );
 
-      const valorVenda = parseFloat(emissao.valor || emissao.valorPostagem || '0');
-      const custoSistema = parseFloat(emissao.valorPostagem || emissao.valorCusto || '0');
-      const custoPlanilha = et.valorCustoPlanilha;
-      const remetente = emissao.remetenteNome || emissao.remetente?.nome || 'N/A';
-      const data = emissao.criadoEm || emissao.dataPostagem || emissao.createdAt || '';
+      slice.forEach((et, idx) => {
+        const emissao = emissoes[idx];
+        if (!emissao) { naoEncontradas.push(et.codigoObjeto); return; }
 
-      // Classify
-      const custoPlanilhaMaior = custoPlanilha > custoSistema + 0.01;
-      const custoPlanilhaMenor = custoPlanilha < custoSistema - 0.01;
-      const margemAtual = custoPlanilha > 0 ? ((valorVenda - custoPlanilha) / custoPlanilha) * 100 : 0;
+        const valorVenda = parseFloat(emissao.valor || emissao.valorPostagem || '0');
+        const custoSistema = parseFloat(emissao.valorPostagem || emissao.valorCusto || '0');
+        const custoPlanilha = et.valorCustoPlanilha;
+        const remetente = emissao.remetenteNome || emissao.remetente?.nome || 'N/A';
+        const data = emissao.criadoEm || emissao.dataPostagem || emissao.createdAt || '';
 
-      let cenario: string;
-      let novoValorVenda: number | null = null;
-      let novoCusto: number | null = null;
+        const custoPlanilhaMaior = custoPlanilha > custoSistema + 0.01;
+        const custoPlanilhaMenor = custoPlanilha < custoSistema - 0.01;
+        const margemAtual = custoPlanilha > 0 ? ((valorVenda - custoPlanilha) / custoPlanilha) * 100 : 0;
 
-      if (custoPlanilhaMaior) {
-        // Etapa 1: custo planilha > custo sistema → corrigir custo + venda
-        cenario = 'CUSTO_PLANILHA_MAIOR';
-        novoCusto = custoPlanilha;
-        novoValorVenda = parseFloat((custoPlanilha * (1 + margemMinima / 100)).toFixed(2));
-      } else if (custoPlanilhaMenor) {
-        // Etapa 2: custo planilha < custo sistema → só corrigir custo
-        cenario = 'CUSTO_PLANILHA_MENOR';
-        novoCusto = custoPlanilha;
-      } else {
-        cenario = 'OK';
-      }
+        let cenario: string;
+        let novoValorVenda: number | null = null;
+        let novoCusto: number | null = null;
 
-      resultados.push({
-        codigoObjeto: et.codigoObjeto,
-        dataPostagem: data,
-        remetenteNome: remetente,
-        emissaoId: emissao.id,
-        valorCustoPlanilha: custoPlanilha,
-        valorCustoSistema: custoSistema,
-        valorVendaAtual: valorVenda,
-        margemAtual: parseFloat(margemAtual.toFixed(2)),
-        novoValorVenda,
-        novoCusto,
-        cenario,
+        if (custoPlanilhaMaior) {
+          cenario = 'CUSTO_PLANILHA_MAIOR';
+          novoCusto = custoPlanilha;
+          novoValorVenda = parseFloat((custoPlanilha * (1 + margemMinima / 100)).toFixed(2));
+        } else if (custoPlanilhaMenor) {
+          cenario = 'CUSTO_PLANILHA_MENOR';
+          novoCusto = custoPlanilha;
+        } else {
+          cenario = 'OK';
+        }
+
+        resultados.push({
+          codigoObjeto: et.codigoObjeto,
+          dataPostagem: data,
+          remetenteNome: remetente,
+          emissaoId: emissao.id,
+          valorCustoPlanilha: custoPlanilha,
+          valorCustoSistema: custoSistema,
+          valorVendaAtual: valorVenda,
+          margemAtual: parseFloat(margemAtual.toFixed(2)),
+          novoValorVenda,
+          novoCusto,
+          cenario,
+        });
       });
-
-      await new Promise(r => setTimeout(r, 80));
     }
+
 
     // Filter by mode
     const etapa1 = resultados.filter(r => r.cenario === 'CUSTO_PLANILHA_MAIOR');
