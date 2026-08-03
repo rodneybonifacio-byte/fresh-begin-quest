@@ -133,38 +133,23 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Resolve channel
-    let channelId: string;
-    let accessKey: string;
+    // Transporte Twilio: canal legado mantido apenas para compatibilidade de payload
+    const channelId = SYSTEM_MESSAGEBIRD_CHANNEL_ID;
+    const accessKey = "twilio";
+    const twilioContentSid = (template as any).twilio_content_sid || null;
 
-    if (template.channel_id) {
-      const { data: ch } = await supabase
-        .from("whatsapp_channels")
-        .select("channel_id, access_key")
-        .eq("id", template.channel_id)
-        .single();
-
-      if (ch) {
-        channelId = SYSTEM_MESSAGEBIRD_CHANNEL_ID;
-        accessKey = ch.access_key;
-      } else {
-        const { data: def } = await supabase
-          .from("whatsapp_channels")
-          .select("channel_id, access_key")
-          .eq("is_default", true)
-          .single();
-        channelId = SYSTEM_MESSAGEBIRD_CHANNEL_ID;
-        accessKey = def?.access_key || Deno.env.get("BIRD_API_KEY")!;
-      }
-    } else {
-      const { data: def } = await supabase
-        .from("whatsapp_channels")
-        .select("channel_id, access_key")
-        .eq("is_default", true)
-        .single();
-      channelId = SYSTEM_MESSAGEBIRD_CHANNEL_ID;
-      accessKey = def?.access_key || Deno.env.get("BIRD_API_KEY")!;
+    if (!twilioContentSid) {
+      console.error(`Template '${template.template_name}' sem twilio_content_sid configurado`);
+      return new Response(
+        JSON.stringify({
+          error: "Template sem ContentSid do Twilio",
+          template: template.template_name,
+          trigger_key,
+        }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
+
 
     // Phone already normalized above (line 34)
 
