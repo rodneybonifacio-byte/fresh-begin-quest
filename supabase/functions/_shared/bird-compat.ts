@@ -21,6 +21,16 @@ function hsmToContentVariables(hsm: any): Record<string, string> {
   const components: any[] = Array.isArray(hsm?.components) ? hsm.components : [];
   let index = 1;
 
+  // Ordem do Content Template Builder do Twilio: header → body → botões
+  for (const comp of components) {
+    if (comp?.type !== "header") continue;
+    for (const param of comp.parameters || []) {
+      const value = param?.text ?? param?.value ?? param?.image?.url ?? "";
+      vars[String(index)] = String(value);
+      index += 1;
+    }
+  }
+
   for (const comp of components) {
     if (comp?.type !== "body") continue;
     for (const param of comp.parameters || []) {
