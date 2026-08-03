@@ -112,13 +112,26 @@ export default function AtualizarPrecosPlanilha() {
   const handleAnalisar = async () => {
     setCarregando(true);
     try {
-      const { data, error } = await supabase.functions.invoke('analisar-precos-planilha', {
-        body: { etiquetas: dadosPlanilha, margemMinima, executar: false },
-      });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || 'Erro na análise');
-      setResultados(data.resultados);
-      setNaoEncontradas(data.naoEncontradas || []);
+      const CHUNK = 120;
+      const todosResultados: Resultado[] = [];
+      const todasNaoEncontradas: string[] = [];
+
+      for (let i = 0; i < dadosPlanilha.length; i += CHUNK) {
+        const lote = dadosPlanilha.slice(i, i + CHUNK);
+        const { data, error } = await supabase.functions.invoke('analisar-precos-planilha', {
+          body: { etiquetas: lote, margemMinima, executar: false },
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || 'Erro na análise');
+        todosResultados.push(...(data.resultados || []));
+        todasNaoEncontradas.push(...(data.naoEncontradas || []));
+        toast.info(`Analisadas ${Math.min(i + CHUNK, dadosPlanilha.length)}/${dadosPlanilha.length}`);
+      }
+
+      const data = { resultados: todosResultados, resumo: { total: todosResultados.length } };
+      setResultados(todosResultados);
+      setNaoEncontradas(todasNaoEncontradas);
+
       // Auto-select inicial para CADA MODO (persistido por aba)
       const selVenda = new Set<string>();
       const valVenda: Record<string, number> = {};
