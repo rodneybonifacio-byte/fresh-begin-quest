@@ -18,6 +18,8 @@ interface NotificationTemplate {
   template_name: string;
   template_language: string;
   template_namespace: string | null;
+  twilio_content_sid: string | null;
+
   template_body: string | null;
   variables: { key: string; label: string; system_field?: string; component_type?: string }[];
   channel_id: string | null;
@@ -862,17 +864,21 @@ const CrmNotificationTemplates = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1 mb-1">
-                          <Variable className="w-3 h-3" /> Namespace (opcional)
+                          <Variable className="w-3 h-3" /> Twilio Content SID
                         </label>
                         <input
                           type="text"
-                          value={getEditing(template.id, 'template_namespace', template.template_namespace || '')}
-                          onChange={(e) => setField(template.id, 'template_namespace', e.target.value || null)}
-                          className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:ring-2 focus:ring-primary/30 outline-none"
-                          placeholder="Preenchido automaticamente ao selecionar template"
+                          value={getEditing(template.id, 'twilio_content_sid', template.twilio_content_sid || '')}
+                          onChange={(e) => setField(template.id, 'twilio_content_sid', e.target.value.trim() || null)}
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:ring-2 focus:ring-primary/30 outline-none font-mono"
+                          placeholder="HXxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                         />
+                        <p className="mt-1 text-[10px] text-muted-foreground">
+                          Obrigatório para disparo. Copie do Content Template Builder do Twilio.
+                        </p>
                       </div>
                       <div>
+
                         <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1 mb-1">
                           <Clock className="w-3 h-3" /> Delay de envio (minutos)
                         </label>
