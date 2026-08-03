@@ -2131,6 +2131,7 @@ export type Database = {
           trigger_description: string | null
           trigger_key: string
           trigger_label: string
+          twilio_content_sid: string | null
           updated_at: string
           variables: Json
         }
@@ -2147,6 +2148,7 @@ export type Database = {
           trigger_description?: string | null
           trigger_key: string
           trigger_label: string
+          twilio_content_sid?: string | null
           updated_at?: string
           variables?: Json
         }
@@ -2163,6 +2165,7 @@ export type Database = {
           trigger_description?: string | null
           trigger_key?: string
           trigger_label?: string
+          twilio_content_sid?: string | null
           updated_at?: string
           variables?: Json
         }

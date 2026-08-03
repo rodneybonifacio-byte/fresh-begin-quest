@@ -45,11 +45,9 @@ Deno.serve(async (req) => {
       );
     }
 
-    // 2) Credenciais MessageBird clássico
-    const accessKey = Deno.env.get("MESSAGEBIRD_ACCESS_KEY");
-    if (!accessKey) {
-      throw new Error("MESSAGEBIRD_ACCESS_KEY não configurada");
-    }
+    // 2) Transporte Twilio (credenciais via connector gateway)
+    const accessKey = "twilio";
+
 
     // 3) Payload MessageBird Conversations /v1/send
     const phoneDigits = String(conversation.contact_phone).replace(/\D/g, "");
