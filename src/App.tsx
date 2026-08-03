@@ -8,23 +8,33 @@ import { useEffect } from 'react';
 import Clarity from '@microsoft/clarity';
 
 // Auto-reload on chunk load failure (stale PWA cache)
-// Unregisters service worker first to break the stale-cache cycle
+// Unregisters service worker + clears caches, then reloads (max 1x per 30s)
 const handleChunkError = () => {
-    const reloaded = sessionStorage.getItem('chunk-reload');
-    if (!reloaded) {
-        sessionStorage.setItem('chunk-reload', '1');
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then((registrations) => {
-                const unregisterAll = registrations.map((reg) => reg.unregister());
-                return Promise.all(unregisterAll);
-            }).finally(() => {
-                window.location.reload();
-            });
-        } else {
-            window.location.reload();
-        }
+    const last = Number(sessionStorage.getItem('chunk-reload') || 0);
+    if (Date.now() - last < 30000) return;
+    sessionStorage.setItem('chunk-reload', String(Date.now()));
+
+    const cleanup: Promise<unknown>[] = [];
+    if ('serviceWorker' in navigator) {
+        cleanup.push(
+            navigator.serviceWorker.getRegistrations()
+                .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+                .catch(() => undefined)
+        );
     }
+    if ('caches' in window) {
+        cleanup.push(
+            caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => undefined)
+        );
+    }
+    Promise.all(cleanup).finally(() => {
+        // cache-busting reload to force a fresh index.html + manifest
+        const url = new URL(window.location.href);
+        url.searchParams.set('_cb', String(Date.now()));
+        window.location.replace(url.toString());
+    });
 };
+
 
 window.addEventListener('error', (event) => {
     if (
