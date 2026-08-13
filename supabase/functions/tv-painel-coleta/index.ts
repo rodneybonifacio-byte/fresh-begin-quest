@@ -99,8 +99,22 @@ Deno.serve(async (req) => {
     }
 
     // 1. Buscar etiquetas PRE_POSTADO
-    const prePostadas = await fetchAllByStatus(status);
-    console.log(`✅ ${prePostadas.length} etiquetas ${status} (antes do filtro de 4 dias)`);
+    const prePostadasRaw = await fetchAllByStatus(status);
+
+    // 1a. Revalidar status localmente (a API não é confiável no filtro)
+    const normalizeStatus = (em: any): string =>
+      String(em.status ?? em.statusEmissao ?? em.situacao ?? '')
+        .toUpperCase().trim().replace(/[\s-]+/g, '_');
+    const statusAlvo = String(status).toUpperCase().trim().replace(/[\s-]+/g, '_');
+    const prePostadas = prePostadasRaw.filter((em: any) => {
+      const st = normalizeStatus(em);
+      if (!st) return true; // sem campo de status, mantém
+      if (st === statusAlvo) return true;
+      console.log(`🚫 Status divergente: removendo ${em.codigoObjeto} (status: ${st})`);
+      return false;
+    });
+    console.log(`✅ ${prePostadas.length} etiquetas ${status} (de ${prePostadasRaw.length} retornadas pela API, antes do filtro de 4 dias)`);
+
     // Log remetentes únicos para debug
     const remetentesUnicos = new Set(prePostadas.map((em: any) => (em.remetenteNome || em.remetente?.nome || 'SEM_NOME').toUpperCase().trim()));
     console.log(`📋 Remetentes PRE_POSTADO: ${[...remetentesUnicos].join(', ')}`);
