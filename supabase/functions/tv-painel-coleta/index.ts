@@ -149,17 +149,31 @@ Deno.serve(async (req) => {
     });
     console.log(`✅ ${prePostadasRecentes.length} etiquetas após filtro de 4 dias (removidas ${prePostadas.length - prePostadasRecentes.length})`);
 
-    // 2. Buscar etiquetas POSTADO para deduplicação
-    const postadas = await fetchAllByStatus('POSTADO');
-    console.log(`✅ ${postadas.length} etiquetas POSTADO (para dedup)`);
+    // 2. Buscar etiquetas já movimentadas (qualquer status pós pré-postagem) para dedup
+    const outrosStatus = ['POSTADO', 'EM_TRANSITO', 'ENTREGUE', 'CANCELADO'];
+    const listasMovimentadas = await Promise.all(
+      outrosStatus.map(async (st) => {
+        try {
+          return await fetchAllByStatus(st);
+        } catch (e) {
+          console.error(`Falha ao buscar status ${st}:`, e);
+          return [];
+        }
+      })
+    );
+    const postadas = listasMovimentadas[0] || [];
+    const movimentadas = listasMovimentadas.flat();
+    console.log(`✅ ${movimentadas.length} etiquetas já movimentadas (${outrosStatus.join('/')}) para dedup`);
 
-    // 3. Montar set de códigos de objeto já postados (dedup por código único)
-    const postadasByCode = new Set<string>();
-    for (const em of postadas) {
+    // 3. Montar set de códigos de objeto já movimentados (dedup por código único)
+    const codigosMovimentados = new Set<string>();
+    for (const em of movimentadas) {
       if (em.codigoObjeto) {
-        postadasByCode.add(em.codigoObjeto.toUpperCase().trim());
+        codigosMovimentados.add(String(em.codigoObjeto).toUpperCase().trim());
       }
     }
+    const postadasByCode = codigosMovimentados;
+
 
     // 3b. Montar set de chaves (remetente + destinatário) já postadas (sem filtro de dia)
     const getDedupeKey = (em: any): string => {
