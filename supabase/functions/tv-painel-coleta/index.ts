@@ -99,8 +99,22 @@ Deno.serve(async (req) => {
     }
 
     // 1. Buscar etiquetas PRE_POSTADO
-    const prePostadas = await fetchAllByStatus(status);
-    console.log(`✅ ${prePostadas.length} etiquetas ${status} (antes do filtro de 4 dias)`);
+    const prePostadasRaw = await fetchAllByStatus(status);
+
+    // 1a. Revalidar status localmente (a API não é confiável no filtro)
+    const normalizeStatus = (em: any): string =>
+      String(em.status ?? em.statusEmissao ?? em.situacao ?? '')
+        .toUpperCase().trim().replace(/[\s-]+/g, '_');
+    const statusAlvo = String(status).toUpperCase().trim().replace(/[\s-]+/g, '_');
+    const prePostadas = prePostadasRaw.filter((em: any) => {
+      const st = normalizeStatus(em);
+      if (!st) return true; // sem campo de status, mantém
+      if (st === statusAlvo) return true;
+      console.log(`🚫 Status divergente: removendo ${em.codigoObjeto} (status: ${st})`);
+      return false;
+    });
+    console.log(`✅ ${prePostadas.length} etiquetas ${status} (de ${prePostadasRaw.length} retornadas pela API, antes do filtro de 4 dias)`);
+
     // Log remetentes únicos para debug
     const remetentesUnicos = new Set(prePostadas.map((em: any) => (em.remetenteNome || em.remetente?.nome || 'SEM_NOME').toUpperCase().trim()));
     console.log(`📋 Remetentes PRE_POSTADO: ${[...remetentesUnicos].join(', ')}`);
@@ -135,17 +149,31 @@ Deno.serve(async (req) => {
     });
     console.log(`✅ ${prePostadasRecentes.length} etiquetas após filtro de 4 dias (removidas ${prePostadas.length - prePostadasRecentes.length})`);
 
-    // 2. Buscar etiquetas POSTADO para deduplicação
-    const postadas = await fetchAllByStatus('POSTADO');
-    console.log(`✅ ${postadas.length} etiquetas POSTADO (para dedup)`);
+    // 2. Buscar etiquetas já movimentadas (qualquer status pós pré-postagem) para dedup
+    const outrosStatus = ['POSTADO', 'EM_TRANSITO', 'ENTREGUE', 'CANCELADO'];
+    const listasMovimentadas = await Promise.all(
+      outrosStatus.map(async (st) => {
+        try {
+          return await fetchAllByStatus(st);
+        } catch (e) {
+          console.error(`Falha ao buscar status ${st}:`, e);
+          return [];
+        }
+      })
+    );
+    const postadas = listasMovimentadas[0] || [];
+    const movimentadas = listasMovimentadas.flat();
+    console.log(`✅ ${movimentadas.length} etiquetas já movimentadas (${outrosStatus.join('/')}) para dedup`);
 
-    // 3. Montar set de códigos de objeto já postados (dedup por código único)
-    const postadasByCode = new Set<string>();
-    for (const em of postadas) {
+    // 3. Montar set de códigos de objeto já movimentados (dedup por código único)
+    const codigosMovimentados = new Set<string>();
+    for (const em of movimentadas) {
       if (em.codigoObjeto) {
-        postadasByCode.add(em.codigoObjeto.toUpperCase().trim());
+        codigosMovimentados.add(String(em.codigoObjeto).toUpperCase().trim());
       }
     }
+    const postadasByCode = codigosMovimentados;
+
 
     // 3b. Montar set de chaves (remetente + destinatário) já postadas (sem filtro de dia)
     const getDedupeKey = (em: any): string => {
@@ -265,13 +293,23 @@ Deno.serve(async (req) => {
             origem: r.origem || 'externo',
             _externo: true,
           }));
-          // Aplica os mesmos filtros de remetente oculto/dedup
+          // Aplica os mesmos filtros de remetente oculto/teste/rodonaves/dedup
           externas = externas.filter((em) => {
             if (isRemetenteOculto(em)) return false;
+            if (isEtiquetaTeste(em)) return false;
+            if (isRodonaves(em)) return false;
             const code = (em.codigoObjeto || '').toUpperCase().trim();
-            if (code && postadasByCode.has(code)) return false;
+            // Já postada/movimentada em qualquer status → sai do painel
+            if (code && codigosMovimentados.has(code)) {
+              console.log(`🚫 Externa já movimentada: removendo ${code}`);
+              return false;
+            }
+            // Filtro de 4 dias
+            const d = em.criadoEm ? new Date(em.criadoEm) : null;
+            if (d && !isNaN(d.getTime()) && d < quatroDiasAtras) return false;
             return true;
           });
+
           console.log(`✅ ${externas.length} etiquetas externas adicionadas`);
         } else {
           console.error('Erro ao buscar painel_coleta_externo:', resp.status);
