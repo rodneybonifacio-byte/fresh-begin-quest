@@ -279,13 +279,23 @@ Deno.serve(async (req) => {
             origem: r.origem || 'externo',
             _externo: true,
           }));
-          // Aplica os mesmos filtros de remetente oculto/dedup
+          // Aplica os mesmos filtros de remetente oculto/teste/rodonaves/dedup
           externas = externas.filter((em) => {
             if (isRemetenteOculto(em)) return false;
+            if (isEtiquetaTeste(em)) return false;
+            if (isRodonaves(em)) return false;
             const code = (em.codigoObjeto || '').toUpperCase().trim();
-            if (code && postadasByCode.has(code)) return false;
+            // Já postada/movimentada em qualquer status → sai do painel
+            if (code && codigosMovimentados.has(code)) {
+              console.log(`🚫 Externa já movimentada: removendo ${code}`);
+              return false;
+            }
+            // Filtro de 4 dias
+            const d = em.criadoEm ? new Date(em.criadoEm) : null;
+            if (d && !isNaN(d.getTime()) && d < quatroDiasAtras) return false;
             return true;
           });
+
           console.log(`✅ ${externas.length} etiquetas externas adicionadas`);
         } else {
           console.error('Erro ao buscar painel_coleta_externo:', resp.status);
