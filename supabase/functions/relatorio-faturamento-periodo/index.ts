@@ -38,8 +38,8 @@ Deno.serve(async (req) => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!r.ok) throw new Error(`BRHUB ${r.status}: ${(await r.text()).slice(0, 150)}`);
-      const d = await r.json();
-      const items: any[] = d.data || [];
+      const d = await r.json().catch(() => null);
+      const items: any[] = (d && d.data) || [];
       if (!items.length) break;
 
       for (const e of items) {
